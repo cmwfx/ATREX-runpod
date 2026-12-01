@@ -103,6 +103,11 @@ set_env() {
 
 set_env "POSTGRES_PASSWORD" "$POSTGRES_PASSWORD"
 set_env "ARTEX_BIND_ADDR" "0.0.0.0"
+# install.sh normally generates this (shared secret between the panel and
+# artex-runner); we bypass install.sh for non-interactive use, so generate
+# it ourselves. Without it, `docker compose up` fails immediately with
+# "required variable ARTEX_RUNNER_TOKEN is missing a value".
+set_env "ARTEX_RUNNER_TOKEN" "$(openssl rand -hex 32)"
 
 if [ -n "${ARTEX_LLM_BASE_URL:-}" ]; then
   set_env "ARTEX_LLM_PROVIDER" "${ARTEX_LLM_PROVIDER:-openai}"
