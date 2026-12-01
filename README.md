@@ -1,9 +1,8 @@
-# ARTEX on RunPod — one-script sandbox setup
+# ARTEX on a VPS — one-script sandbox setup
 
 A one-script bootstrap for running [ARTEX](https://github.com/BaaRai/ARTEX)
-(an AI-driven penetration-testing platform) on a fresh RunPod pod. No
-one-click template needed — this script installs everything a plain CPU
-pod needs: Docker, ARTEX itself, and (optionally) your model provider.
+(an AI-driven penetration-testing platform) on a fresh Linux VPS. No manual
+Docker setup, no fiddling with configs — one script installs everything.
 
 ## ⚠️ Before you run this
 
@@ -13,16 +12,20 @@ script changes nothing about that.
 
 This script exposes **only ARTEX's own login-protected console**. It does
 **not** expose anything you later set up to test against — keep that bound
-to `127.0.0.1` or an internal docker network, and never add its port to
-RunPod's "Expose HTTP/TCP Ports" list.
+to `127.0.0.1` or an internal docker network, and never open its port in
+your firewall.
 
-## Get a pod
+## Get a VPS
 
-1. Sign up on [RunPod](https://runpod.io) if you haven't already.
-2. Deploy a **CPU pod** — a plain Ubuntu image is fine, no GPU required
-   (the model runs over an API, not locally).
-3. Once it's running, open a terminal on the pod (RunPod's web terminal, or
-   SSH).
+Any provider with a real virtual machine works — DigitalOcean, Vultr,
+Hetzner, Hostinger, Linode, etc. Pick a plain **Ubuntu 22.04** image.
+
+> A handful of ultra-budget container-based VPS plans (OpenVZ/LXC instead
+> of KVM/Xen) can't run nested Docker at all. If `docker compose up` fails
+> with a permissions error around `iptables` or `overlayfs`, that's what's
+> going on — use a different VPS.
+
+Once it's running, SSH in as root.
 
 ## Run the script
 
@@ -59,10 +62,13 @@ sudo -E bash setup-artex-sandbox.sh
    ```bash
    cd /opt/artex && docker compose logs artex | grep "Setup token"
    ```
-2. In RunPod: **Edit Pod → Expose HTTP Ports → add `8787`**.
-3. Open `https://<YOUR_POD_ID>-8787.proxy.runpod.net/setup`, enter the
-   token, and set a password. **Do this immediately** — an unclaimed,
-   exposed instance is only as safe as nobody else finding that URL first.
+2. Open the port in your firewall (ufw example):
+   ```bash
+   ufw allow 8787/tcp
+   ```
+3. Open `http://<YOUR_VPS_IP>:8787/setup`, enter the token, and set a
+   password. **Do this immediately** — an unclaimed, exposed instance is
+   only as safe as nobody else finding that URL first.
 
 That's it — ARTEX is ready to use.
 
@@ -71,7 +77,8 @@ That's it — ARTEX is ready to use.
 - Installs Docker + Compose if not already present (safe to re-run).
 - Clones `github.com/BaaRai/ARTEX`.
 - Copies `.env.example` → `.env`, sets a random `POSTGRES_PASSWORD`, and
-  sets `ARTEX_BIND_ADDR=0.0.0.0` so RunPod's proxy can reach it.
+  sets `ARTEX_BIND_ADDR=0.0.0.0` so it's reachable externally once you
+  open the firewall.
 - Optionally wires your model provider into that same `.env` if the
   `ARTEX_LLM_*` variables above are set.
 - Runs `docker compose up -d --build` and waits for the console to respond.

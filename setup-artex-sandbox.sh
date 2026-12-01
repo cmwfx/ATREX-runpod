@@ -1,23 +1,22 @@
 #!/usr/bin/env bash
 # setup-artex-sandbox.sh
 #
-# Bootstraps an ARTEX pentesting sandbox on a fresh RunPod CPU pod (or any
-# bare Ubuntu/Debian host). Run this once, as root, right after renting your
-# pod — CPU pods don't reliably offer a one-click template, so this script
-# IS the template: install Docker, clone ARTEX, configure it, bring it up.
+# Bootstraps an ARTEX pentesting sandbox on a fresh Linux VPS (any provider
+# with a real KVM/Xen virtual machine — DigitalOcean, Vultr, Hetzner,
+# Hostinger, Linode, etc.). Run this once, as root, right after the VPS
+# finishes provisioning.
 #
 # Safety, read before you run this against anything:
 #   - ARTEX is an offensive-security tool. Only point it at systems you own
 #     or have explicit written permission to test. Misuse is illegal.
 #   - This script exposes ONLY ARTEX's own login-protected console. It does
 #     NOT expose any target/demo app you build later — keep that bound to
-#     127.0.0.1 or an internal docker network, and never add its port to
-#     RunPod's "Expose HTTP/TCP Ports" list.
+#     127.0.0.1 or an internal docker network, and never open its port in
+#     your VPS's firewall.
 #   - ARTEX's setup token (printed to the container log on first start) is
 #     the only thing standing between an exposed console and anyone who
-#     guesses your pod's proxy URL. Claim it immediately after this script
-#     finishes — don't leave a freshly-started, unclaimed instance sitting
-#     exposed.
+#     finds your VPS's IP. Claim it immediately after this script finishes
+#     — don't leave a freshly-started, unclaimed instance sitting exposed.
 #
 # Usage:
 #   sudo bash setup-artex-sandbox.sh
@@ -31,10 +30,8 @@
 #                         OPENAI_API_KEY in ARTEX's .env)
 #   ARTEX_LLM_MODEL       model id to use, e.g. a model your provider lists
 #
-# What you get at the end: ARTEX running on port 8787, reachable through
-# RunPod's pod proxy at https://<YOUR_POD_ID>-8787.proxy.runpod.net once
-# you've added 8787 to your pod's exposed HTTP ports (Edit Pod -> Expose
-# HTTP Ports). Find YOUR_POD_ID on the pod's RunPod dashboard page.
+# What you get at the end: ARTEX running on port 8787, reachable at
+# http://<YOUR_VPS_IP>:8787 once you've opened that port in your firewall.
 
 set -euo pipefail
 
@@ -131,6 +128,8 @@ for _ in $(seq 1 60); do
   sleep 3
 done
 
+PUBLIC_IP="$(curl -fs ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')"
+
 echo ""
 echo "============================================================"
 echo " ARTEX is up on port ${ARTEX_PORT}."
@@ -138,17 +137,23 @@ echo ""
 echo " 1) Get your one-time setup token:"
 echo "      cd ${INSTALL_DIR} && docker compose logs artex | grep 'Setup token'"
 echo ""
-echo " 2) In RunPod: Edit Pod -> Expose HTTP Ports -> add ${ARTEX_PORT}."
+echo " 2) Open the port in your VPS's firewall, e.g. (ufw):"
+echo "      ufw allow ${ARTEX_PORT}/tcp"
 echo "    Then reach the console at:"
-echo "      https://<YOUR_POD_ID>-${ARTEX_PORT}.proxy.runpod.net/setup"
-echo "    (find YOUR_POD_ID on this pod's RunPod dashboard page)"
+echo "      http://${PUBLIC_IP}:${ARTEX_PORT}/setup"
 echo ""
 echo " 3) Claim it with the setup token immediately and set a strong"
 echo "    password — an unclaimed, exposed instance is only as safe as"
 echo "    nobody else finding that URL first."
 echo ""
-echo " Only ARTEX's console (port ${ARTEX_PORT}) should ever be added to"
-echo " your pod's exposed ports. Anything you deliberately set up to test"
-echo " against should stay bound to 127.0.0.1 / an internal docker network"
-echo " and OFF this list."
+echo " Only ARTEX's console (port ${ARTEX_PORT}) should ever be opened in"
+echo " your firewall. Anything you deliberately set up to test against"
+echo " should stay bound to 127.0.0.1 / an internal docker network and"
+echo " OFF your open ports entirely."
+echo ""
+echo " Note: this script needs a real virtual machine (KVM/Xen — the vast"
+echo " majority of VPS providers). A handful of ultra-budget container-"
+echo " based VPS plans (OpenVZ/LXC) cannot run nested Docker at all; if"
+echo " 'docker compose up' fails with a permissions error around iptables"
+echo " or overlayfs, you're on one of those and will need a different VPS."
 echo "============================================================"
